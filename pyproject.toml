@@ -10,14 +10,14 @@ requires-python = ">=3.14"
 dependencies = [
     "openpyxl>=3.1.5",
     "pydantic>=2.14.4",
-    "python-doc>=2020.10.1",
+    "python-docx>=1.2.0",
     "reportlab>=5.1.3",
     "rich>=15.0.0",
     "typer>=0.29.3",
 ]
 
 [project.scripts]
-address-labels = "address_labels:main"
+address-labels = "address_labels.main:app"
 
 [build-system]
 requires = ["uv_build>=0.12.18,<0.13.0"]
@@ -63,6 +63,18 @@ max-branches = 12
 max-returns = 10
 max-statements = 75
 
+[tool.ruff.lint.per-file-ignores]
+# ignore the unused imports in init
+"__init__.py" = ["D104", "F401"]
+
+# property names should be self evident
+"label_dimensions.py" = ["D102"]
+
+"tests/*" = [
+    "D",  # no need for docstrings on tests
+    "PLR2004",  # magic numbers allowed in tests
+]
+
 [tool.pytest.ini_options]
 addopts = [
   "--strict-config",
@@ -74,7 +86,7 @@ junit_family = "xunit2"
 [tool.coverage.run]
 data_file = ".coverage"
 source = [
-    "openapi_spec_tools",
+    "address_labels",
 ]
 
 [tool.coverage.report]
