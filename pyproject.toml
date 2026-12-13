@@ -1,0 +1,17 @@
+[project]
+name = "address-labels"
+version = "0.1.0"
+description = "Create address labels from a spreadsheet"
+readme = "README.md"
+authors = [
+    { name = "Rick Porter", email = "rickwporter@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+address-labels = "address_labels:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
