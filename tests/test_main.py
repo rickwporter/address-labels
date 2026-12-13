@@ -1,0 +1,294 @@
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+import typer
+from docx import Document
+from openpyxl import Workbook
+from typer.testing import CliRunner
+
+from address_labels.label_dimensions import LabelDimensions
+from address_labels.main import _format_size
+from address_labels.main import _label_summary
+from address_labels.main import _reject_bad_excel
+from address_labels.main import _reject_bad_paths
+from address_labels.main import app
+from address_labels.types import Label
+
+runner = CliRunner()
+
+HEADERS = ["Name", "Address", "City", "State", "Zip", "Delivery", "Notes"]
+GOOD = ["Ada Lovelace", "1 Main St", "Durham", "NC", "27701", None, "friend"]
+
+
+def save_workbook(path: Path, rows: list[list[object]], sheet_name: str = "Cards") -> None:
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = sheet_name
+    worksheet.append(HEADERS)
+    for row in rows:
+        worksheet.append(row)
+    workbook.save(path)
+
+
+def test_format_size() -> None:
+    assert _format_size(0.5) == "0.5"
+    assert _format_size(0.188) == "0.188"
+    assert _format_size(1.0) == "1"
+    assert _format_size(0.0) == "0"
+    assert _format_size(10) == "10"
+
+
+def test_label_summary(dimensions_csv: Path) -> None:
+    dimensions = LabelDimensions.from_csv(dimensions_csv, "Avery 5161")
+    one = [Label(lines=["Ada"], bold_first=True)]
+
+    assert _label_summary(one, dimensions, None) == "1 label (1 page) of Avery 5161"
+    assert _label_summary(one * 21, dimensions, Path("/tmp/labels.pdf")) == (
+        "Wrote 21 labels (2 pages) of Avery 5161 to /tmp/labels.pdf"
+    )
+
+
+def test_reject_bad_excel(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in ("people.xlsx", "people.XLSM", "people.XLSX"):
+        path = tmp_path / name
+        path.write_bytes(b"")
+        _reject_bad_excel(path)
+
+    legacy = tmp_path / "old.XLS"
+    legacy.write_bytes(b"x")
+    with pytest.raises(typer.Exit):
+        _reject_bad_excel(legacy)
+    assert "legacy .xls" in capsys.readouterr().err
+
+    other = tmp_path / "people.csv"
+    other.write_bytes(b"x")
+    with pytest.raises(typer.Exit):
+        _reject_bad_excel(other)
+    assert "people.csv" in capsys.readouterr().err
+
+    missing = tmp_path / "missing.xlsx"
+    with pytest.raises(typer.Exit):
+        _reject_bad_excel(missing)
+    assert "not found" in capsys.readouterr().err
+
+
+def test_reject_bad_paths_when_resolve_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    excel = tmp_path / "people.xlsx"
+    excel.write_bytes(b"x")
+    output = tmp_path / "out.pdf"
+
+    with patch.object(Path, "resolve", side_effect=OSError("too many links")), pytest.raises(typer.Exit):
+        _reject_bad_paths(excel, output)
+
+    assert "too many links" in capsys.readouterr().err
+
+
+def test_export_writes_pdf(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(
+        excel,
+        [
+            GOOD,
+            ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+        ],
+    )
+    output = tmp_path / "Labels.PDF"
+
+    result = runner.invoke(app, ["export", str(excel), str(output), "--label", "Avery 5161"])
+
+    assert result.exit_code == 0, result.output
+    assert output.read_bytes().startswith(b"%PDF")
+    assert f"Wrote 1 label (1 page) of Avery 5161 to {output}" in result.output
+    assert "Using sheet 'Cards' columns: Name, Address, City, State, Zip, Delivery" in result.output
+    assert "Skipped 1 marked Hand deliver" in result.output
+    assert "Hand Guy" not in result.output
+
+
+def test_export_writes_docx(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    output = tmp_path / "Labels.DOCX"
+
+    result = runner.invoke(app, ["export", str(excel), str(output)])
+
+    assert result.exit_code == 0, result.output
+    document = Document(output)
+    assert document.tables[0].cell(0, 0).text.startswith("Ada Lovelace")
+    assert "1 Main St" in document.tables[0].cell(0, 0).text
+
+
+def test_export_selected_sheet(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    workbook = Workbook()
+    workbook.active.title = "Empty"
+    cards = workbook.create_sheet("Card List")
+    cards.append(HEADERS)
+    cards.append(GOOD)
+    workbook.save(excel)
+    output = tmp_path / "labels.pdf"
+
+    missing = runner.invoke(app, ["export", str(excel), str(output)])
+    assert missing.exit_code == 1
+    assert "Empty" in missing.output
+
+    wrong = runner.invoke(app, ["export", str(excel), str(output), "Nope"])
+    assert wrong.exit_code == 1
+    assert "Nope" in wrong.output
+
+    result = runner.invoke(app, ["export", str(excel), str(output), "card list"])
+    assert result.exit_code == 0, result.output
+    assert "Using sheet 'Card List'" in result.output
+    assert output.is_file()
+
+
+def test_export_no_labels(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(
+        excel,
+        [
+            ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+            ["No Street", None, "Raleigh", "NC", None, None, None],
+        ],
+    )
+    output = tmp_path / "labels.pdf"
+
+    result = runner.invoke(app, ["export", str(excel), str(output)])
+
+    assert result.exit_code == 1
+    assert "No labels to write from 'Cards'." in result.output
+    assert "Skipped 1 marked Hand deliver and 1 without a street." in result.output
+    assert not output.exists()
+
+
+def test_export_rejects_bad_inputs(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    output = tmp_path / "labels.pdf"
+    legacy = tmp_path / "old.xls"
+    legacy.write_bytes(b"x")
+    other = tmp_path / "people.csv"
+    other.write_bytes(b"x")
+
+    legacy_result = runner.invoke(app, ["export", str(legacy), str(output)])
+    assert legacy_result.exit_code == 1
+    assert "legacy .xls" in legacy_result.output
+
+    missing = runner.invoke(app, ["export", str(tmp_path / "missing.xlsx"), str(output)])
+    assert missing.exit_code == 1
+    assert "not found" in missing.output
+
+    suffix = runner.invoke(app, ["export", str(other), str(output)])
+    assert suffix.exit_code == 1
+    assert "people.csv" in suffix.output
+
+    folder = runner.invoke(app, ["export", str(excel), str(tmp_path / "missing" / "out.pdf")])
+    assert folder.exit_code == 1
+    assert "does not exist" in folder.output
+
+    same = runner.invoke(app, ["export", str(excel), str(excel)])
+    assert same.exit_code == 1
+    assert "different file" in same.output
+
+    text = runner.invoke(app, ["export", str(excel), str(tmp_path / "out.txt")])
+    assert text.exit_code == 1
+    assert "out.txt" in text.output
+
+    unknown = runner.invoke(app, ["export", str(excel), str(output), "--label", "Nope"])
+    assert unknown.exit_code == 1
+    assert "Nope" in unknown.output
+
+
+def test_preview_shows_labels_and_skips(tmp_path: Path) -> None:
+    rows: list[list[object]] = [
+        GOOD,
+        ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+        [None, None, "Chapel Hill", None, None, None, None],
+    ]
+    rows.extend([f"Missing {index}", None, "Town", None, None, None, None] for index in range(1, 11))
+    rows.append([None, None, None, None, None, None, "secret note"])
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, rows)
+
+    result = runner.invoke(app, ["preview", str(excel), "--label", "Avery 5165"])
+
+    assert result.exit_code == 0, result.output
+    assert "Using sheet 'Cards' columns: Name, Address, City, State, Zip, Delivery" in result.output
+    assert "1 label (1 page) of Avery 5165" in result.output
+    assert "Ada Lovelace" in result.output
+    assert "Skipped 1 marked Hand deliver" in result.output
+    assert "Hand Guy" not in result.output
+    assert "(no name)" in result.output
+    assert "Missing 9" in result.output
+    assert "Missing 10" not in result.output
+    assert "... 1 more" in result.output
+    assert "secret note" not in result.output
+    assert "Notes" not in result.output
+
+
+def test_preview_no_labels(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [["No Street", None, "Raleigh", "NC", None, None, None]])
+
+    result = runner.invoke(app, ["preview", str(excel), "Cards"])
+
+    assert result.exit_code == 1
+    assert "No labels to show from 'Cards'." in result.output
+    assert "Skipped 0 marked Hand deliver and 1 without a street." in result.output
+
+
+def test_preview_rejects_legacy_xls(tmp_path: Path) -> None:
+    path = tmp_path / "old.xls"
+    path.write_bytes(b"x")
+
+    result = runner.invoke(app, ["preview", str(path)])
+
+    assert result.exit_code == 1
+    assert "legacy .xls" in result.output
+
+
+def test_skipped_lists_reasons(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(
+        excel,
+        [
+            ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+            ["No Street", None, "Raleigh", "NC", None, None, None],
+        ],
+    )
+    clean = tmp_path / "clean.xlsx"
+    save_workbook(clean, [GOOD])
+
+    listed = runner.invoke(app, ["skipped", str(excel)])
+    assert listed.exit_code == 0, listed.output
+    assert "Hand Guy (row 2): hand deliver" in listed.output
+    assert "No Street (row 3): no address" in listed.output
+
+    empty = runner.invoke(app, ["skipped", str(clean), "Cards"])
+    assert empty.exit_code == 0, empty.output
+    assert "No skipped users" in empty.output
+
+    missing = runner.invoke(app, ["skipped", str(excel), "Nope"])
+    assert missing.exit_code == 1
+    assert "Nope" in missing.output
+
+
+def test_sizes_lists_and_filters() -> None:
+    listed = runner.invoke(app, ["sizes"])
+    assert listed.exit_code == 0, listed.output
+    assert "products." in listed.output
+    assert "Avery 5161" in listed.output
+
+    one = runner.invoke(app, ["sizes", "--name", "Avery 8765"])
+    assert one.exit_code == 0, one.output
+    assert "1 product." in one.output
+    assert "Avery 8765" in one.output
+
+    matched = runner.invoke(app, ["sizes", "--name", "5160", "--rows", "10", "--columns", "3"])
+    assert matched.exit_code == 0, matched.output
+    assert "Avery 5160" in matched.output
+    assert "Avery 5161" not in matched.output
+
+    none = runner.invoke(app, ["sizes", "-n", "missing", "-r", "1", "-c", "1"])
+    assert none.exit_code == 1
+    assert "No label products match." in none.output
