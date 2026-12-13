@@ -7,7 +7,14 @@ authors = [
     { name = "Rick Porter", email = "rickwporter@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "openpyxl>=3.1.5",
+    "pydantic>=2.14.4",
+    "python-doc>=2020.10.1",
+    "reportlab>=5.1.3",
+    "rich>=15.0.0",
+    "typer>=0.29.3",
+]
 
 [project.scripts]
 address-labels = "address_labels:main"
