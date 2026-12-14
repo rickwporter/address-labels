@@ -91,7 +91,7 @@ def _label_summary(labels: list[Label], dimensions: LabelDimensions, output: Pat
     summary = f"{len(labels)} {label_word} ({pages} {page_word}) of {dimensions.label_type_name}"
     if output is None:
         return summary
-    return f"Wrote {summary} to {output}"
+    return f"Wrote {summary} to {output.name}"
 
 
 def _reject_bad_excel(excel: Path) -> None:
@@ -100,7 +100,7 @@ def _reject_bad_excel(excel: Path) -> None:
     if excel.suffix.lower() not in {".xlsx", ".xlsm"}:
         fail(f"Expected an .xlsx workbook, got {excel.name}.")
     if not excel.is_file():
-        fail(f"Excel file not found: {excel}")
+        fail(f"Excel file not found: {excel.as_posix()}")
 
 
 def _reject_bad_paths(excel: Path, doc: Path) -> None:
@@ -111,7 +111,7 @@ def _reject_bad_paths(excel: Path, doc: Path) -> None:
         if excel.resolve() == doc.resolve():
             fail("Output document has to be a different file than the spreadsheet.")
     except OSError as exc:
-        fail(f"Could not use {doc}: {exc}")
+        fail(f"Could not use {doc.as_posix()}: {exc}")
 
 
 def _renderer_factory(path: Path, dimensions: LabelDimensions) -> PdfRender | DocRender:
