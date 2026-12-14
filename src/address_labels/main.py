@@ -309,8 +309,8 @@ def skipped_labels(
     typer.echo(f"Skipped:{nl + nl.join(display)}")
 
 
-@app.command("sizes", short_help="Show label sheet sizes")
-def label_sizes(
+@app.command("dimensions", short_help="Show label dimensions")
+def label_dimensions(
     name: Annotated[
         str | None,
         typer.Option(
@@ -342,7 +342,7 @@ def label_sizes(
     ] = None,
     dimensions_file: DimensionsFileOption = None,
 ) -> None:
-    """List label products from LabelDimensions.csv.
+    """List label products for natively supported lable types (or in the specified CSV file).
 
     Filters combine: a product must match every filter that is set. --name
     matches any part of the product name, ignoring case.

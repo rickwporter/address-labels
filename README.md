@@ -5,7 +5,7 @@
 
 Create mailing labels from an Excel address list. The tool finds the name and address columns, skips rows that should not be mailed, and lays the rest out for a label sheet.
 
-Output is a PDF, a Word document, or plain text. The default sheet is Avery 5161. `address-labels sizes` lists the other Avery products that ship with the package.
+Output is a PDF, a Word document, or plain text. The default sheet is Avery 5161. `address-labels dimensions` lists the other label formats that ship with the package.
 
 Published on [PyPI](https://pypi.org/project/address-labels/) as `address-labels`. Requires Python 3.14.
 
@@ -77,9 +77,9 @@ address-labels skipped "Xmas List.xlsx"
 List label products. Filters combine, and `--name` matches any part of the product name:
 
 ```sh
-address-labels sizes
-address-labels sizes --name 5161
-address-labels sizes --rows 10 --columns 2
+address-labels dimensions
+address-labels dimensions --name 5161
+address-labels dimensions --rows 10 --columns 2
 ```
 
 `LABEL_NAME` overrides the default product (`Avery 5161`). `DIMENSIONS_FILE` points at a different CSV with the same columns as the packaged `LabelDimensions.csv`. Measurements in that file are inches.
