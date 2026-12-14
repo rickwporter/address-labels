@@ -1,0 +1,91 @@
+# address-labels
+
+Create mailing labels from an Excel address list. The tool finds the name and address columns, skips rows that should not be mailed, and lays the rest out for a label sheet.
+
+Output is a PDF, a Word document, or plain text. The default sheet is Avery 5161. Other Avery sizes ship in `src/address_labels/LabelDimensions.csv`.
+
+Requires Python 3.14. [uv](https://docs.astral.sh/uv/) installs the project and its dependencies.
+
+## Install
+
+```sh
+uv sync
+```
+
+Run commands with `uv run`:
+
+```sh
+uv run address-labels --help
+```
+
+## Spreadsheet
+
+Use an `.xlsx` or `.xlsm` workbook. The header row needs a name (or first and last name) and a street, city, or city/state/zip column. Headers are matched loosely, so `Name`, `Street Address`, `Home City`, `Zip Code`, and similar titles all work. The header can sit a few rows below the top of the sheet.
+
+A typical sheet:
+
+| Name | Address | City | State | Zip | Delivery |
+| --- | --- | --- | --- | --- | --- |
+| Ada Lovelace | 12 Analytical Engine Ln | London |  | SW1A 1AA | |
+| Grace Hopper | 1 Compiler Way | Arlington | VA | 22201 | Hand deliver |
+
+Rows are skipped when:
+
+- a cell says `Hand deliver`, or a Hand deliver / Delivery column is marked yes
+- the row has a name but no street
+
+Empty rows are ignored. United States is left off the label. A spouse or partner column is folded into the name (`Ada and Charles Lovelace` when first, last, and spouse are separate).
+
+Pass a sheet name when the workbook has more than one worksheet. Otherwise the first visible sheet is used.
+
+## Commands
+
+Export labels. The output extension chooses the format: `.pdf`, `.docx`, or `.txt`.
+
+```sh
+uv run address-labels export "Xmas List.xlsx" labels.pdf
+uv run address-labels export "Xmas List.xlsx" labels.docx "Cards"
+uv run address-labels export "Xmas List.xlsx" labels.txt --label "Avery 5160"
+```
+
+`--include` chooses who is printed:
+
+- `active` (default) prints addresses and reports skipped rows
+- `skipped` prints skipped names only, with no address
+- `all` prints active labels, then skipped names
+
+Preview the same layout in the terminal:
+
+```sh
+uv run address-labels preview "Xmas List.xlsx"
+uv run address-labels preview "Xmas List.xlsx" --include all
+```
+
+List every skipped row and why it was skipped:
+
+```sh
+uv run address-labels skipped "Xmas List.xlsx"
+```
+
+List label products. Filters combine, and `--name` matches any part of the product name:
+
+```sh
+uv run address-labels sizes
+uv run address-labels sizes --name 5161
+uv run address-labels sizes --rows 10 --columns 2
+```
+
+`LABEL_NAME` overrides the default product (`Avery 5161`). `DIMENSIONS_FILE` points at a different CSV with the same columns as `LabelDimensions.csv`. Measurements in that file are inches.
+
+## Development
+
+```sh
+make test       # pytest
+make coverage   # pytest with a coverage report
+make lint       # ruff
+make delint     # ruff --fix
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
