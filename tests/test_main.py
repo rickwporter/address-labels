@@ -115,6 +115,20 @@ def test_export_writes_pdf(tmp_path: Path) -> None:
     assert "Hand Guy" not in result.output
 
 
+def test_export_writes_txt(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    output = tmp_path / "Labels.TXT"
+
+    result = runner.invoke(app, ["export", str(excel), str(output)])
+
+    assert result.exit_code == 0, result.output
+    text = output.read_text(encoding="utf-8")
+    assert "Ada Lovelace" in text
+    assert "1 Main St" in text
+    assert "Wrote 1 label (1 page) of Avery 5161 to Labels.TXT" in result.output
+
+
 def test_export_writes_docx(tmp_path: Path) -> None:
     excel = tmp_path / "people.xlsx"
     save_workbook(excel, [GOOD])
@@ -200,9 +214,9 @@ def test_export_rejects_bad_inputs(tmp_path: Path) -> None:
     assert same.exit_code == 1
     assert "different file" in same.output
 
-    text = runner.invoke(app, ["export", str(excel), str(tmp_path / "out.txt")])
-    assert text.exit_code == 1
-    assert "out.txt" in text.output
+    html = runner.invoke(app, ["export", str(excel), str(tmp_path / "out.html")])
+    assert html.exit_code == 1
+    assert "out.html" in html.output
 
     unknown = runner.invoke(app, ["export", str(excel), str(output), "--label", "Nope"])
     assert unknown.exit_code == 1

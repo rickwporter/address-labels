@@ -132,11 +132,11 @@ def _reject_bad_paths(excel: Path, doc: Path) -> None:
         fail(f"Could not use {doc.as_posix()}: {exc}")
 
 
-def _renderer_factory(path: Path, dimensions: LabelDimensions) -> PdfRender | DocRender:
-    """Pick Pdf or Doc from the output file extension."""
-    chosen = {".pdf": PdfRender, ".docx": DocRender}.get(path.suffix.casefold())
+def _renderer_factory(path: Path, dimensions: LabelDimensions) -> PdfRender | DocRender | RichRender:
+    """Pick a renderer from the output file extension."""
+    chosen = {".pdf": PdfRender, ".docx": DocRender, ".txt": RichRender}.get(path.suffix.casefold())
     if chosen is None:
-        fail(f"Output must be a .pdf or .docx file, not {path.name!r}.")
+        fail(f"Output must be a .pdf, .docx, or .txt file, not {path.name!r}.")
     return chosen(dimensions)
 
 
@@ -168,14 +168,14 @@ def _report(
     _echo_skipped(skipped)
 
 
-@app.command("export", short_help="Export the address labels to a PDF or Word file")
+@app.command("export", short_help="Export the address labels to a PDF, Word, or text file")
 def export_labels(
     excel: ExcelArg,
     output: Annotated[
         str,
         typer.Argument(
             metavar="OUTPUT",
-            help="Label file to write. .pdf draws a PDF; .docx writes Word.",
+            help="Label file to write. .pdf draws a PDF; .docx writes Word; .txt writes text.",
         ),
     ],
     sheet: SheetArg = None,
@@ -244,7 +244,7 @@ def preview_labels(
     used = [cell_text(header) for header, role in zip(headers, roles, strict=False) if role and role not in {"notes"}]
     typer.echo(f"Using sheet {worksheet.title!r} columns: {', '.join(used)}")
     typer.echo(_label_summary(labels, dimensions, None))
-    RichRender(dimensions).render(labels)
+    RichRender(dimensions).preview(labels)
     _echo_skipped(skipped)
 
 
