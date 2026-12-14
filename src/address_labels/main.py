@@ -154,7 +154,7 @@ def _renderer_factory(path: Path, dimensions: LabelDimensions) -> PdfRender | Do
 
 def _included_labels(labels: list[Label], skipped: list[Skipped], include: IncludeMode) -> list[Label]:
     """Active labels keep the address. Skipped labels are the name only."""
-    names = [Label(lines=[item.name], bold_first=True) for item in skipped if item.name]
+    names = [Label(lines=[item.name, "", ""], bold_first=True) for item in skipped if item.name]
     if include == "skipped":
         return names
     if include == "all":

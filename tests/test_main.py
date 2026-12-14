@@ -178,13 +178,13 @@ def test_included_labels_prints_skipped_names_only() -> None:
 
     assert _included_labels(labels, skipped, "active") == labels
     assert _included_labels(labels, skipped, "skipped") == [
-        Label(lines=["Hand Guy"], bold_first=True),
-        Label(lines=["No Street"], bold_first=True),
+        Label(lines=["Hand Guy", "", ""], bold_first=True),
+        Label(lines=["No Street", "", ""], bold_first=True),
     ]
     assert _included_labels(labels, skipped, "all") == [
         *labels,
-        Label(lines=["Hand Guy"], bold_first=True),
-        Label(lines=["No Street"], bold_first=True),
+        Label(lines=["Hand Guy", "", ""], bold_first=True),
+        Label(lines=["No Street", "", ""], bold_first=True),
     ]
 
 
