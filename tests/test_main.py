@@ -21,6 +21,16 @@ HEADERS = ["Name", "Address", "City", "State", "Zip", "Delivery", "Notes"]
 GOOD = ["Ada Lovelace", "1 Main St", "Durham", "NC", "27701", None, "friend"]
 
 
+DIMENSIONS_HEADER = (
+    "labelTypeName,labelSheetWidth,labelSheetHeight,topMargin,bottomMargin,"
+    "leftMargin,rightMargin,numberOfRows,numberOfColumns,horizontalGutter,verticalGutter"
+)
+
+
+def save_dimensions(path: Path, name: str) -> None:
+    path.write_text(f"{DIMENSIONS_HEADER}\n{name},8.5,11,0.5,0.5,0.5,0.5,1,1,0,0\n", encoding="utf-8")
+
+
 def save_workbook(path: Path, rows: list[list[object]], sheet_name: str = "Cards") -> None:
     workbook = Workbook()
     worksheet = workbook.active
@@ -292,3 +302,48 @@ def test_sizes_lists_and_filters() -> None:
     none = runner.invoke(app, ["sizes", "-n", "missing", "-r", "1", "-c", "1"])
     assert none.exit_code == 1
     assert "No label products match." in none.output
+
+
+def test_sizes_reads_dimensions_argument(tmp_path: Path) -> None:
+    custom = tmp_path / "custom.csv"
+    save_dimensions(custom, "Tiny Label")
+
+    result = runner.invoke(app, ["sizes", "--dimensions", str(custom)])
+
+    assert result.exit_code == 0, result.output
+    assert "1 product." in result.output
+    assert "Tiny Label" in result.output
+    assert "Avery" not in result.output
+
+
+def test_export_reads_dimensions_from_env(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    custom = tmp_path / "from-env.csv"
+    save_dimensions(custom, "Env Label")
+    output = tmp_path / "labels.pdf"
+
+    result = runner.invoke(
+        app,
+        ["export", str(excel), str(output), "--label", "Env Label"],
+        env={"DIMENSIONS_FILE": str(custom)},
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Wrote 1 label (1 page) of Env Label to labels.pdf" in result.output
+    assert output.read_bytes().startswith(b"%PDF")
+
+
+def test_preview_reads_dimensions_argument(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    custom = tmp_path / "custom.csv"
+    save_dimensions(custom, "Tiny Label")
+
+    result = runner.invoke(
+        app,
+        ["preview", str(excel), "--label", "Tiny Label", "--dimensions", str(custom)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "1 label (1 page) of Tiny Label" in result.output

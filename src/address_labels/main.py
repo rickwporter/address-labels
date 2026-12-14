@@ -22,6 +22,16 @@ from .utils import fail
 
 app = typer.Typer(no_args_is_help=True, help="Manage action items in a spreadsheet.")
 
+DimensionsFileOption = Annotated[
+    str | None,
+    typer.Option(
+        "--dimensions",
+        metavar="<filename>",
+        envvar="DIMENSIONS_FILE",
+        show_default=False,
+        help="CSV file name with label dimensions",
+    ),
+]
 ExcelArg = Annotated[
     str,
     typer.Argument(
@@ -33,8 +43,8 @@ SheetArg = Annotated[
     str | None,
     typer.Argument(
         metavar="SHEET",
-        help="Worksheet name. Defaults to the first visible sheet.",
         show_default=False,
+        help="Worksheet name. Defaults to the first visible sheet.",
     ),
 ]
 
@@ -168,11 +178,13 @@ def export_labels(
             help="Label product in LabelDimensions.csv.",
         ),
     ] = DEFAULT_LABEL_TYPE,
+    dimensions_file: DimensionsFileOption = None,
 ) -> None:
     """Create address labels for people who are not marked Hand deliver."""
     excel = Path(excel).expanduser()
     output = Path(output).expanduser()
-    dimensions = LabelDimensions.from_csv(DIMENSIONS_FILE, label)
+    dimensions_file = Path(dimensions_file) if dimensions_file else DIMENSIONS_FILE
+    dimensions = LabelDimensions.from_csv(dimensions_file, label)
     _reject_bad_paths(excel, output)
     renderer = _renderer_factory(output, dimensions)
 
@@ -208,10 +220,12 @@ def preview_labels(
             help="Label product in LabelDimensions.csv.",
         ),
     ] = DEFAULT_LABEL_TYPE,
+    dimensions_file: DimensionsFileOption = None,
 ) -> None:
     """Print address labels to the console in a table laid out like the sheet."""
     excel = Path(excel).expanduser()
-    dimensions = LabelDimensions.from_csv(DIMENSIONS_FILE, label)
+    dimensions_file = Path(dimensions_file) if dimensions_file else DIMENSIONS_FILE
+    dimensions = LabelDimensions.from_csv(dimensions_file, label)
     _reject_bad_excel(excel)
 
     workbook = open_workbook(excel)
@@ -293,13 +307,15 @@ def label_sizes(
             show_default=False,
         ),
     ] = None,
+    dimensions_file: DimensionsFileOption = None,
 ) -> None:
     """List label products from LabelDimensions.csv.
 
     Filters combine: a product must match every filter that is set. --name
     matches any part of the product name, ignoring case.
     """
-    products = LabelDimensions.all_from_csv(DIMENSIONS_FILE)
+    dimensions_file = Path(dimensions_file) if dimensions_file else DIMENSIONS_FILE
+    products = LabelDimensions.all_from_csv(dimensions_file)
     matched = LabelDimensions.find_matches(products, name, rows, columns)
     if not matched:
         typer.echo("No label products match.")
