@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Annotated
 from typing import Any
+from typing import Literal
 
 import typer
 from rich.console import Console
@@ -22,6 +23,8 @@ from .utils import fail
 
 app = typer.Typer(no_args_is_help=True, help="Manage action items in a spreadsheet.")
 
+IncludeMode = Literal["all", "active", "skipped"]
+
 DimensionsFileOption = Annotated[
     str | None,
     typer.Option(
@@ -37,6 +40,15 @@ ExcelArg = Annotated[
     typer.Argument(
         metavar="EXCEL",
         help="Excel workbook of addresses, such as 'Xmas List.xlsx'.",
+    ),
+]
+IncludeOption = Annotated[
+    IncludeMode,
+    typer.Option(
+        "--include",
+        metavar="<all|active|skipped>",
+        case_sensitive=False,
+        help="People to include. all prints active labels, then skipped names. Skipped labels print the name only.",
     ),
 ]
 LabelNameOption = Annotated[
@@ -140,6 +152,39 @@ def _renderer_factory(path: Path, dimensions: LabelDimensions) -> PdfRender | Do
     return chosen(dimensions)
 
 
+def _included_labels(labels: list[Label], skipped: list[Skipped], include: IncludeMode) -> list[Label]:
+    """Active labels keep the address. Skipped labels are the name only."""
+    names = [Label(lines=[item.name], bold_first=True) for item in skipped if item.name]
+    if include == "skipped":
+        return names
+    if include == "all":
+        return [*labels, *names]
+    return labels
+
+
+def _nothing_to_print(sheet: str, skipped: list[Skipped], include: IncludeMode, action: str) -> str:
+    if include == "skipped":
+        return f"No skipped names to {action} from {sheet!r}."
+    if include == "all":
+        return f"No labels to {action} from {sheet!r}."
+    hand = sum(1 for item in skipped if item.reason == "hand deliver")
+    missing = sum(1 for item in skipped if item.reason == "no address")
+    return f"No labels to {action} from {sheet!r}. Skipped {hand} marked Hand deliver and {missing} without a street."
+
+
+def _require_included(
+    sheet: str,
+    labels: list[Label],
+    skipped: list[Skipped],
+    include: IncludeMode,
+    action: str,
+) -> list[Label]:
+    included = _included_labels(labels, skipped, include)
+    if not included:
+        fail(_nothing_to_print(sheet, skipped, include, action))
+    return included
+
+
 def _echo_skipped(skipped: list[Skipped]) -> None:
     hand = [item for item in skipped if item.reason == "hand deliver"]
     missing = [item for item in skipped if item.reason == "no address"]
@@ -179,10 +224,15 @@ def export_labels(
         ),
     ],
     sheet: SheetArg = None,
+    include: IncludeOption = "active",
     label: LabelNameOption = DEFAULT_LABEL_TYPE,
     dimensions_file: DimensionsFileOption = None,
 ) -> None:
-    """Create address labels for people who are not marked Hand deliver."""
+    """Create address labels from the spreadsheet.
+
+    --include chooses active rows (the default), skipped names, or both.
+    Skipped labels print the name only.
+    """
     excel = Path(excel).expanduser()
     output = Path(output).expanduser()
     dimensions_file = Path(dimensions_file) if dimensions_file else DIMENSIONS_FILE
@@ -197,28 +247,24 @@ def export_labels(
     finally:
         workbook.close()
 
-    if not labels:
-        hand = sum(1 for item in skipped if item.reason == "hand deliver")
-        missing = [item for item in skipped if item.reason == "no address"]
-        typer.echo(
-            f"No labels to write from {worksheet.title!r}. "
-            f"Skipped {hand} marked Hand deliver and {len(missing)} without a street.",
-            err=True,
-        )
-        raise typer.Exit(1)
-
-    renderer.render(output, labels)
-    _report(worksheet.title, headers, roles, output, labels, skipped, dimensions)
+    included = _require_included(worksheet.title, labels, skipped, include, "write")
+    renderer.render(output, included)
+    _report(worksheet.title, headers, roles, output, included, skipped, dimensions)
 
 
 @app.command("preview", short_help="Print the labels in a table")
 def preview_labels(
     excel: ExcelArg,
     sheet: SheetArg = None,
+    include: IncludeOption = "active",
     label: LabelNameOption = DEFAULT_LABEL_TYPE,
     dimensions_file: DimensionsFileOption = None,
 ) -> None:
-    """Print address labels to the console in a table laid out like the sheet."""
+    """Print address labels to the console in a table laid out like the sheet.
+
+    --include chooses active rows (the default), skipped names, or both.
+    Skipped labels print the name only.
+    """
     excel = Path(excel).expanduser()
     dimensions_file = Path(dimensions_file) if dimensions_file else DIMENSIONS_FILE
     dimensions = LabelDimensions.from_csv(dimensions_file, label)
@@ -231,20 +277,11 @@ def preview_labels(
     finally:
         workbook.close()
 
-    if not labels:
-        hand = sum(1 for item in skipped if item.reason == "hand deliver")
-        missing = [item for item in skipped if item.reason == "no address"]
-        typer.echo(
-            f"No labels to show from {worksheet.title!r}. "
-            f"Skipped {hand} marked Hand deliver and {len(missing)} without a street.",
-            err=True,
-        )
-        raise typer.Exit(1)
-
+    included = _require_included(worksheet.title, labels, skipped, include, "show")
     used = [cell_text(header) for header, role in zip(headers, roles, strict=False) if role and role not in {"notes"}]
     typer.echo(f"Using sheet {worksheet.title!r} columns: {', '.join(used)}")
-    typer.echo(_label_summary(labels, dimensions, None))
-    RichRender(dimensions).preview(labels)
+    typer.echo(_label_summary(included, dimensions, None))
+    RichRender(dimensions).preview(included)
     _echo_skipped(skipped)
 
 

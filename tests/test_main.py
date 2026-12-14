@@ -9,11 +9,13 @@ from typer.testing import CliRunner
 
 from address_labels.label_dimensions import LabelDimensions
 from address_labels.main import _format_size
+from address_labels.main import _included_labels
 from address_labels.main import _label_summary
 from address_labels.main import _reject_bad_excel
 from address_labels.main import _reject_bad_paths
 from address_labels.main import app
 from address_labels.types import Label
+from address_labels.types import Skipped
 
 runner = CliRunner()
 
@@ -164,6 +166,140 @@ def test_export_selected_sheet(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "Using sheet 'Card List'" in result.output
     assert output.is_file()
+
+
+def test_included_labels_prints_skipped_names_only() -> None:
+    labels = [Label(lines=["Ada Lovelace", "1 Main St"], bold_first=True)]
+    skipped = [
+        Skipped(row=2, name="Hand Guy", reason="hand deliver"),
+        Skipped(row=3, name="", reason="no address"),
+        Skipped(row=4, name="No Street", reason="no address"),
+    ]
+
+    assert _included_labels(labels, skipped, "active") == labels
+    assert _included_labels(labels, skipped, "skipped") == [
+        Label(lines=["Hand Guy"], bold_first=True),
+        Label(lines=["No Street"], bold_first=True),
+    ]
+    assert _included_labels(labels, skipped, "all") == [
+        *labels,
+        Label(lines=["Hand Guy"], bold_first=True),
+        Label(lines=["No Street"], bold_first=True),
+    ]
+
+
+def test_export_include_skipped_prints_names_only(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(
+        excel,
+        [
+            GOOD,
+            ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+            ["No Street", None, "Raleigh", "NC", None, None, None],
+            [None, None, "Chapel Hill", None, None, None, None],
+        ],
+    )
+    output = tmp_path / "labels.txt"
+
+    result = runner.invoke(app, ["export", str(excel), str(output), "--include", "skipped"])
+
+    assert result.exit_code == 0, result.output
+    text = output.read_text(encoding="utf-8")
+    assert "Hand Guy" in text
+    assert "No Street" in text
+    assert "9 Lane" not in text
+    assert "Ada Lovelace" not in text
+    assert "1 Main St" not in text
+    assert "(no name)" not in text
+    assert "Wrote 2 labels (1 page) of Avery 5161 to labels.txt" in result.output
+
+
+def test_export_include_all_prints_addresses_then_skipped_names(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(
+        excel,
+        [
+            GOOD,
+            ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+            ["No Street", None, "Raleigh", "NC", None, None, None],
+        ],
+    )
+    output = tmp_path / "labels.txt"
+
+    result = runner.invoke(app, ["export", str(excel), str(output), "--include", "all"])
+
+    assert result.exit_code == 0, result.output
+    text = output.read_text(encoding="utf-8")
+    assert "Ada Lovelace" in text
+    assert "1 Main St" in text
+    assert "Hand Guy" in text
+    assert "No Street" in text
+    assert "9 Lane" not in text
+    assert text.index("Ada Lovelace") < text.index("Hand Guy")
+    assert "Wrote 3 labels (1 page) of Avery 5161 to labels.txt" in result.output
+
+
+def test_export_include_all_when_only_skipped(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None]])
+    output = tmp_path / "labels.txt"
+
+    result = runner.invoke(app, ["export", str(excel), str(output), "--include", "all"])
+
+    assert result.exit_code == 0, result.output
+    text = output.read_text(encoding="utf-8")
+    assert "Hand Guy" in text
+    assert "9 Lane" not in text
+    assert "Wrote 1 label (1 page) of Avery 5161 to labels.txt" in result.output
+
+
+def test_export_include_skipped_when_none(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    output = tmp_path / "labels.txt"
+
+    result = runner.invoke(app, ["export", str(excel), str(output), "--include", "skipped"])
+
+    assert result.exit_code == 1
+    assert "No skipped names to write from 'Cards'." in result.output
+    assert not output.exists()
+
+
+def test_include_rejects_unknown_choice(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(excel, [GOOD])
+    output = tmp_path / "labels.txt"
+
+    exported = runner.invoke(app, ["export", str(excel), str(output), "--include", "nope"])
+    assert exported.exit_code == 2
+    assert "all" in exported.output
+    assert "active" in exported.output
+    assert "skipped" in exported.output
+
+    previewed = runner.invoke(app, ["preview", str(excel), "--include", "nope"])
+    assert previewed.exit_code == 2
+
+
+def test_preview_include_skipped_prints_names_only(tmp_path: Path) -> None:
+    excel = tmp_path / "people.xlsx"
+    save_workbook(
+        excel,
+        [
+            GOOD,
+            ["Hand Guy", "9 Lane", "Raleigh", "NC", "27601", "Hand deliver", None],
+            ["No Street", None, "Raleigh", "NC", None, None, None],
+        ],
+    )
+
+    result = runner.invoke(app, ["preview", str(excel), "--include", "skipped"])
+
+    assert result.exit_code == 0, result.output
+    assert "2 labels (1 page) of Avery 5161" in result.output
+    assert "Hand Guy" in result.output
+    assert "No Street" in result.output
+    assert "9 Lane" not in result.output
+    assert "Ada Lovelace" not in result.output
+    assert "1 Main St" not in result.output
 
 
 def test_export_no_labels(tmp_path: Path) -> None:
