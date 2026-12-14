@@ -91,7 +91,7 @@ def _label_summary(labels: list[Label], dimensions: LabelDimensions, output: Pat
     summary = f"{len(labels)} {label_word} ({pages} {page_word}) of {dimensions.label_type_name}"
     if output is None:
         return summary
-    return f"Wrote {summary} to {output}"
+    return f"Wrote {summary} to {output.as_posix()}"
 
 
 def _reject_bad_excel(excel: Path) -> None:
