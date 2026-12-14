@@ -99,7 +99,7 @@ def test_export_writes_pdf(tmp_path: Path) -> None:
 
     assert result.exit_code == 0, result.output
     assert output.read_bytes().startswith(b"%PDF")
-    assert f"Wrote 1 label (1 page) of Avery 5161 to Labels.PDF" in result.output
+    assert "Wrote 1 label (1 page) of Avery 5161 to Labels.PDF" in result.output
     assert "Using sheet 'Cards' columns: Name, Address, City, State, Zip, Delivery" in result.output
     assert "Skipped 1 marked Hand deliver" in result.output
     assert "Hand Guy" not in result.output
