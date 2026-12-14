@@ -1,3 +1,6 @@
+[![codecov](https://codecov.io/gh/rickwporter/address-labels/branch/main/graph/badge.svg)](https://codecov.io/gh/rickwporter/address-labels)
+
+
 # address-labels
 
 Create mailing labels from an Excel address list. The tool finds the name and address columns, skips rows that should not be mailed, and lays the rest out for a label sheet.

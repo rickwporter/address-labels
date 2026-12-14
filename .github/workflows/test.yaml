@@ -70,3 +70,9 @@ jobs:
         run: uv run coverage combine coverage
       - name: Coverage report
         run: uv run coverage report --skip-empty --show-missing --include=src/address_labels/*
+      - name: Coverage XML
+        run: uv run coverage xml --include=src/address_labels/*
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
