@@ -44,8 +44,8 @@ def test_label_summary(dimensions_csv: Path) -> None:
     one = [Label(lines=["Ada"], bold_first=True)]
 
     assert _label_summary(one, dimensions, None) == "1 label (1 page) of Avery 5161"
-    assert _label_summary(one * 21, dimensions, Path("/tmp/labels.pdf")) == (
-        "Wrote 21 labels (2 pages) of Avery 5161 to /tmp/labels.pdf"
+    assert _label_summary(one * 21, dimensions, Path("labels.pdf")) == (
+        "Wrote 21 labels (2 pages) of Avery 5161 to labels.pdf"
     )
 
 
@@ -99,7 +99,7 @@ def test_export_writes_pdf(tmp_path: Path) -> None:
 
     assert result.exit_code == 0, result.output
     assert output.read_bytes().startswith(b"%PDF")
-    assert f"Wrote 1 label (1 page) of Avery 5161 to {output}" in result.output
+    assert f"Wrote 1 label (1 page) of Avery 5161 to Labels.PDF" in result.output
     assert "Using sheet 'Cards' columns: Name, Address, City, State, Zip, Delivery" in result.output
     assert "Skipped 1 marked Hand deliver" in result.output
     assert "Hand Guy" not in result.output
