@@ -36,8 +36,16 @@ ExcelArg = Annotated[
     str,
     typer.Argument(
         metavar="EXCEL",
-        help="Excel workbook of addresses, such as '~/Downloads/Xmas List.xlsx'.",
+        help="Excel workbook of addresses, such as 'Xmas List.xlsx'.",
     ),
+]
+LabelNameOption = Annotated[
+    str,
+    typer.Option(
+        "--label",
+        envvar="LABEL_NAME",
+        help="Label product name to use for label creation."
+    )
 ]
 SheetArg = Annotated[
     str | None,
@@ -171,13 +179,7 @@ def export_labels(
         ),
     ],
     sheet: SheetArg = None,
-    label: Annotated[
-        str,
-        typer.Option(
-            "--label",
-            help="Label product in LabelDimensions.csv.",
-        ),
-    ] = DEFAULT_LABEL_TYPE,
+    label: LabelNameOption = DEFAULT_LABEL_TYPE,
     dimensions_file: DimensionsFileOption = None,
 ) -> None:
     """Create address labels for people who are not marked Hand deliver."""
@@ -213,13 +215,7 @@ def export_labels(
 def preview_labels(
     excel: ExcelArg,
     sheet: SheetArg = None,
-    label: Annotated[
-        str,
-        typer.Option(
-            "--label",
-            help="Label product in LabelDimensions.csv.",
-        ),
-    ] = DEFAULT_LABEL_TYPE,
+    label: LabelNameOption = DEFAULT_LABEL_TYPE,
     dimensions_file: DimensionsFileOption = None,
 ) -> None:
     """Print address labels to the console in a table laid out like the sheet."""
