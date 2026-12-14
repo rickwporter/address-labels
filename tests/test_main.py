@@ -433,32 +433,32 @@ def test_skipped_lists_reasons(tmp_path: Path) -> None:
     assert "Nope" in missing.output
 
 
-def test_sizes_lists_and_filters() -> None:
-    listed = runner.invoke(app, ["sizes"])
+def test_dimensions_lists_and_filters() -> None:
+    listed = runner.invoke(app, ["dimensions"])
     assert listed.exit_code == 0, listed.output
     assert "products." in listed.output
     assert "Avery 5161" in listed.output
 
-    one = runner.invoke(app, ["sizes", "--name", "Avery 8765"])
+    one = runner.invoke(app, ["dimensions", "--name", "Avery 8765"])
     assert one.exit_code == 0, one.output
     assert "1 product." in one.output
     assert "Avery 8765" in one.output
 
-    matched = runner.invoke(app, ["sizes", "--name", "5160", "--rows", "10", "--columns", "3"])
+    matched = runner.invoke(app, ["dimensions", "--name", "5160", "--rows", "10", "--columns", "3"])
     assert matched.exit_code == 0, matched.output
     assert "Avery 5160" in matched.output
     assert "Avery 5161" not in matched.output
 
-    none = runner.invoke(app, ["sizes", "-n", "missing", "-r", "1", "-c", "1"])
+    none = runner.invoke(app, ["dimensions", "-n", "missing", "-r", "1", "-c", "1"])
     assert none.exit_code == 1
     assert "No label products match." in none.output
 
 
-def test_sizes_reads_dimensions_argument(tmp_path: Path) -> None:
+def test_dimensions_reads_dimensions_argument(tmp_path: Path) -> None:
     custom = tmp_path / "custom.csv"
     save_dimensions(custom, "Tiny Label")
 
-    result = runner.invoke(app, ["sizes", "--dimensions", str(custom)])
+    result = runner.invoke(app, ["dimensions", "--dimensions", str(custom)])
 
     assert result.exit_code == 0, result.output
     assert "1 product." in result.output
