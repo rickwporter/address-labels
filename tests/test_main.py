@@ -316,7 +316,7 @@ def test_sizes_reads_dimensions_argument(tmp_path: Path) -> None:
     assert "Avery" not in result.output
 
 
-def test_export_reads_dimensions_from_env(tmp_path: Path) -> None:
+def test_export_reads_from_env(tmp_path: Path) -> None:
     excel = tmp_path / "people.xlsx"
     save_workbook(excel, [GOOD])
     custom = tmp_path / "from-env.csv"
@@ -325,8 +325,8 @@ def test_export_reads_dimensions_from_env(tmp_path: Path) -> None:
 
     result = runner.invoke(
         app,
-        ["export", str(excel), str(output), "--label", "Env Label"],
-        env={"DIMENSIONS_FILE": str(custom)},
+        ["export", str(excel), str(output)],
+        env={"DIMENSIONS_FILE": str(custom), "LABEL_NAME": "Env"},
     )
 
     assert result.exit_code == 0, result.output
