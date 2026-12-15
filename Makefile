@@ -8,7 +8,7 @@ default: help
 all: lint coverage ## Removes build artifacts
 
 clean: ## Removes build artifacts
-	rm -rf .coverage htmlcov/ .ruff_cache/ dist/
+	rm -rf .coverage htmlcov/ .ruff_cache/ dist/ .pytest_cache/
 	rm -rf `find . -name __pycache__`
 
 help: ## This message
