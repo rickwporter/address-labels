@@ -1,6 +1,6 @@
 [project]
 name = "address-labels"
-version = "0.1.0"
+version = "0.2.0"
 description = "Create address labels from a spreadsheet"
 readme = "README.md"
 authors = [
