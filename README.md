@@ -7,7 +7,7 @@ Create mailing labels from an Excel address list. The tool finds the name and ad
 
 Output is a PDF, a Word document, or plain text. The default sheet is Avery 5161. `address-labels dimensions` lists the other label formats that ship with the package.
 
-Published on [PyPI](https://pypi.org/project/address-labels/) as `address-labels`. Requires Python 3.14.
+Published on [PyPI](https://pypi.org/project/address-labels/) as `address-labels`. Requires Python 3.10 or newer.
 
 ## Install
 
