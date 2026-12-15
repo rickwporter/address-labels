@@ -12,9 +12,19 @@ on:
 jobs:
   test:
     strategy:
+      # 3.14 on every OS. Older releases: 3.10 and 3.13 on Ubuntu, 3.11 on Windows, 3.12 on macOS.
       matrix:
         os: [ ubuntu-latest, windows-latest, macos-latest ]
         python-version: [ "3.14" ]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: windows-latest
+            python-version: "3.11"
+          - os: macos-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
       fail-fast: false
     runs-on: ${{ matrix.os }}
     steps:
